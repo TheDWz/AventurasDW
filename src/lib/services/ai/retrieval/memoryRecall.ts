@@ -1,6 +1,7 @@
 /**
  * Recall's turn-time half: picks the memory records that matter to the scene and renders them
- * for the narrator. Synchronous and local -- no model call, no chapter read. Plain TypeScript.
+ * for the narrator. Synchronous and local -- no model call, and no chapter read beyond a bounded
+ * search of chapters not indexed yet. Plain TypeScript.
  */
 
 import type {
@@ -9,12 +10,7 @@ import type {
   ChapterMemoryWindow,
   StoryEntry,
 } from '#lib/types/index.ts'
-import {
-  entityNameMatches,
-  findTextMatches,
-  termKey,
-  truncateAroundMatch,
-} from '#lib/utils/text.ts'
+import { entityNameMatches, termKey, truncateAroundMatch } from '#lib/utils/text.ts'
 import { formatTimeSpan } from '#lib/utils/storyTime.ts'
 
 /** Entries of recent story text matched against, about the last three exchanges. */
@@ -26,6 +22,23 @@ export const RECALL_WORD_BUDGET = 600
 /** Share of the budget plain-text passages may take, when some chapters are not indexed yet. */
 const PASSAGE_SHARE = 0.4
 const PASSAGE_WORDS = 90
+/**
+ * Entries of unindexed chapters searched per turn, newest first. The search runs on the turn's
+ * path, so it is bounded however far behind indexing is.
+ */
+export const RECALL_SCAN_ENTRIES = 200
+
+/**
+ * A name in more than this share of the records, or of the paragraphs searched, is the
+ * protagonist or a constant companion: it scores, but says too little about a record to rank it
+ * among those naming two things, to earn it a place under another name's cap, or to pick prose.
+ */
+const COMMON_TERM_SHARE = 0.25
+const COMMON_TERM_MIN = 4
+
+function isCommon(count: number, total: number): boolean {
+  return count > Math.max(COMMON_TERM_MIN, total * COMMON_TERM_SHARE)
+}
 
 /** No chapter or entity may fill the block on its own. */
 const MAX_PER_CHAPTER = 6
@@ -83,7 +96,7 @@ interface Candidate {
   order: number
   terms: Set<string>
   score: number
-  /** Distinct scene names matched directly; two outrank any one. */
+  /** Distinct uncommon scene names matched directly; two outrank any one. */
   hits: number
   groups: string[]
 }
@@ -92,7 +105,7 @@ interface Passage {
   chapter: Chapter
   order: number
   text: string
-  hits: number
+  score: number
 }
 
 function words(text: string): number {
@@ -163,6 +176,8 @@ export function recallMemories(input: RecallInput): RecallResult {
   const df = new Map<string, number>()
   for (const c of candidates) for (const t of c.terms) df.set(t, (df.get(t) ?? 0) + 1)
   const idf = (count: number) => Math.log(1 + candidates.length / Math.max(1, count))
+  const common = new Set<string>()
+  for (const [term, count] of df) if (isCommon(count, candidates.length)) common.add(term)
 
   // One haystack at a time, so `entityNameMatches` normalizes each once.
   const sceneHaystack = [input.userInput, input.recentText, ...input.sceneNames].join('\n')
@@ -191,7 +206,7 @@ export function recallMemories(input: RecallInput): RecallResult {
     for (const t of c.terms) {
       if (!inScene.has(t)) continue
       c.score += idf(df.get(t)!) * (inAction.has(t) ? ACTION_WEIGHT : 1)
-      c.hits++
+      if (!common.has(t)) c.hits++
       c.groups.push(t)
     }
     // Score only, never `hits`: a word is weaker evidence than a name, and a word of a name
@@ -208,7 +223,7 @@ export function recallMemories(input: RecallInput): RecallResult {
   // reached at one remove. Score only, so they rank below every direct match of two names.
   const seeds = new Set<string>()
   for (const c of rank(candidates.filter((c) => c.score > 0)).slice(0, SECOND_PASS_SEEDS)) {
-    for (const t of c.terms) if (!inScene.has(t)) seeds.add(t)
+    for (const t of c.terms) if (!inScene.has(t) && !common.has(t)) seeds.add(t)
   }
   for (const c of candidates) {
     if (c.score > 0) continue
@@ -222,7 +237,7 @@ export function recallMemories(input: RecallInput): RecallResult {
 
   const unindexed = input.chapters.filter((c) => !indexed.has(c.id))
   const passageBudget = unindexed.length > 0 ? Math.floor(budget * PASSAGE_SHARE) : 0
-  const passages = findPassages(unindexed, [...inScene], spellingsOf, input, passageBudget)
+  const passages = findPassages(unindexed, [...inScene], spellingsOf, aliases, input, passageBudget)
   const passageWords = passages.reduce((n, p) => n + words(p.text), 0)
 
   const chosen: Candidate[] = []
@@ -233,7 +248,11 @@ export function recallMemories(input: RecallInput): RecallResult {
     const cost = words(c.record.text)
     if (used + cost > budget) continue
     if ((perChapter.get(c.chapter.id) ?? 0) >= MAX_PER_CHAPTER) continue
-    if (c.groups.length > 0 && c.groups.every((g) => (perEntity.get(g) ?? 0) >= MAX_PER_ENTITY))
+    // A record gets in on a name still under its cap. A common name counts against its own cap
+    // but cannot carry a record past the cap of the name it is really about.
+    const uncommon = c.groups.filter((g) => !common.has(g))
+    const deciding = uncommon.length > 0 ? uncommon : c.groups
+    if (deciding.length > 0 && deciding.every((g) => (perEntity.get(g) ?? 0) >= MAX_PER_ENTITY))
       continue
     chosen.push(c)
     used += cost
@@ -257,59 +276,85 @@ function rank(candidates: Candidate[]): Candidate[] {
 
 /**
  * Plain-text excerpts from chapters that have no records yet, so a story that is still being
- * indexed is not left without memory. Searched for the scene's names only.
+ * indexed is not left without memory. Paragraphs are scored by the scene names they hold,
+ * weighted by rarity across the paragraphs searched, and one holding only common names is left
+ * out: the protagonist is in most of them.
  */
 function findPassages(
   chapters: Chapter[],
   sceneKeys: string[],
   spellingsOf: Map<string, Set<string>>,
+  aliases: Map<string, string>,
   input: RecallInput,
   budget: number,
 ): Passage[] {
   if (budget <= 0 || chapters.length === 0) return []
-  const queries = new Set<string>()
-  for (const key of sceneKeys) for (const s of spellingsOf.get(key) ?? [key]) queries.add(s)
+  const keyOf = new Map<string, string>()
+  const addKey = (key: string) => {
+    for (const s of spellingsOf.get(key) ?? [key]) if (s.length >= 2) keyOf.set(s, key)
+  }
+  for (const key of sceneKeys) addKey(key)
   // Names from the scene the lorebook knows, even ones no record mentions yet.
   for (const name of input.sceneNames) {
     const key = termKey(name)
-    if (key) for (const s of spellingsOf.get(key) ?? [key]) queries.add(s)
+    if (key) addKey(aliases.get(key) ?? key)
   }
-  if (queries.size === 0) return []
+  if (keyOf.size === 0) return []
 
-  const found: Passage[] = []
-  for (const chapter of chapters) {
-    input.getChapterEntries(chapter).forEach((entry, entryIndex) => {
-      if (entry.type !== 'narration') return
-      for (const query of queries) {
-        for (const match of findTextMatches(entry.content, query, { wholeWord: true })) {
-          const hits = [...queries].filter((q) =>
-            entityNameMatches(q, match.excerpt.toLowerCase()),
-          ).length
-          found.push({
-            chapter,
-            order: entryIndex * 1000 + match.startParagraph,
-            text: truncateAroundMatch(match.excerpt, query, PASSAGE_WORDS, { wholeWord: true }),
-            hits,
-          })
+  const found: { chapter: Chapter; order: number; text: string; matched: Map<string, string> }[] =
+    []
+  const paragraphCount = new Map<string, number>()
+  let paragraphs = 0
+  let scanned = 0
+  const newestFirst = [...chapters].sort((a, b) => b.number - a.number)
+  for (const chapter of newestFirst) {
+    if (scanned >= RECALL_SCAN_ENTRIES) break
+    const entries = input.getChapterEntries(chapter)
+    for (let i = entries.length - 1; i >= 0 && scanned < RECALL_SCAN_ENTRIES; i--) {
+      scanned++
+      const entry = entries[i]
+      if (entry.type !== 'narration') continue
+      entry.content.split(/\n\s*\n/).forEach((text, p) => {
+        if (!text.trim()) return
+        paragraphs++
+        // `includes` rules out nearly every pair before the whole-word check normalizes again.
+        const lower = termKey(text)
+        const matched = new Map<string, string>()
+        for (const [spelling, key] of keyOf) {
+          if (matched.has(key) || !lower.includes(spelling)) continue
+          if (entityNameMatches(spelling, text)) matched.set(key, spelling)
         }
-      }
-    })
+        if (matched.size === 0) return
+        for (const key of matched.keys())
+          paragraphCount.set(key, (paragraphCount.get(key) ?? 0) + 1)
+        found.push({ chapter, order: i * 1000 + p, text, matched })
+      })
+    }
   }
 
-  // The same stretch of prose is found once per name in it; keep one copy.
-  const unique = new Map<string, Passage>()
-  for (const p of found) {
-    const key = `${p.chapter.id}:${p.order}`
-    const kept = unique.get(key)
-    if (!kept || p.hits > kept.hits) unique.set(key, p)
+  const passages: Passage[] = []
+  for (const f of found) {
+    let score = 0
+    let rarest: { spelling: string; count: number } | null = null
+    for (const [key, spelling] of f.matched) {
+      const count = paragraphCount.get(key)!
+      if (isCommon(count, paragraphs)) continue
+      score += Math.log(1 + paragraphs / count)
+      if (!rarest || count < rarest.count) rarest = { spelling, count }
+    }
+    if (!rarest) continue
+    passages.push({
+      chapter: f.chapter,
+      order: f.order,
+      text: truncateAroundMatch(f.text, rarest.spelling, PASSAGE_WORDS, { wholeWord: true }),
+      score,
+    })
   }
 
   const chosen: Passage[] = []
   let used = 0
-  const sorted = [...unique.values()].sort(
-    (a, b) => b.hits - a.hits || b.chapter.number - a.chapter.number,
-  )
-  for (const p of sorted) {
+  passages.sort((a, b) => b.score - a.score || b.chapter.number - a.chapter.number)
+  for (const p of passages) {
     const cost = words(p.text)
     if (used + cost > budget) continue
     chosen.push(p)

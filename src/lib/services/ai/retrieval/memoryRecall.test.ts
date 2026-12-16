@@ -5,7 +5,7 @@ import type {
   ChapterMemoryWindow,
   StoryEntry,
 } from '#lib/types/index.ts'
-import { recallMemories, type RecallInput } from './memoryRecall'
+import { RECALL_SCAN_ENTRIES, recallMemories, type RecallInput } from './memoryRecall'
 
 const chapter = (id: string, number: number, title: string | null = null): Chapter =>
   ({ id, number, title, startTime: null, endTime: null }) as Chapter
@@ -218,7 +218,93 @@ describe('recallMemories', () => {
     )
     expect(read).toEqual(['c1'])
     expect(result.unindexedChapters).toBe(1)
-    expect(result.passages).toBe(1)
+    expect(result.passages).toBe(2)
     expect(result.block).toContain('(excerpt) Joren counted the coins.')
+  })
+
+  it("does not let the protagonist's two-name records push out a rarer name", () => {
+    const filler = Array.from({ length: 30 }, (_, i) => rec(`Kael slept ${i}.`, ['Kael']))
+    const docks = Array.from({ length: 10 }, (_, i) =>
+      rec(`Kael at the docks ${i}.`, ['Kael', 'docks']),
+    )
+    const result = recallMemories(
+      input({
+        windows: [
+          win('c1', [...filler, ...docks, rec('The Ferryman demanded silver.', ['Ferryman'])]),
+        ],
+        userInput: 'I ask the Ferryman about the toll.',
+        recentText: 'Kael stands on the docks.',
+        wordBudget: 7,
+      }),
+    )
+    expect(result.block).toContain('The Ferryman demanded silver.')
+    expect(result.block).not.toContain('Kael at the docks')
+  })
+
+  it('does not let the protagonist carry a record past the cap of the name it is about', () => {
+    const chapters = Array.from({ length: 40 }, (_, i) => chapter(`k${i}`, i + 1))
+    const records = [
+      ...Array.from({ length: 30 }, (_, i) => rec(`Kael slept ${i}.`, ['Kael'])),
+      ...Array.from({ length: 3 }, (_, i) =>
+        rec(`Kael fished at the docks ${i}.`, ['Kael', 'docks']),
+      ),
+      ...Array.from({ length: 4 }, (_, i) =>
+        rec(`The Ferryman waited at the docks ${i}.`, ['Ferryman', 'docks']),
+      ),
+    ]
+    const result = recallMemories(
+      input({
+        chapters,
+        windows: records.map((r, i) => win(`k${i}`, [r])),
+        userInput: 'Kael goes to the docks to meet the Ferryman.',
+        wordBudget: 1000,
+      }),
+    )
+    expect(result.block.match(/The Ferryman waited/g)).toHaveLength(4)
+    expect(result.block).not.toContain('Kael fished')
+  })
+
+  it('leaves out excerpts that name only the protagonist', () => {
+    const entries: Record<string, StoryEntry[]> = {
+      c1: [
+        { id: 'e1', type: 'narration', content: 'The amulet lay under the altar.' } as StoryEntry,
+      ],
+      c2: Array.from(
+        { length: 10 },
+        (_, i) =>
+          ({ id: `e2-${i}`, type: 'narration', content: `Kael walked on ${i}.` }) as StoryEntry,
+      ),
+    }
+    const result = recallMemories(
+      input({
+        sceneNames: ['Kael', 'amulet'],
+        userInput: 'I look for the amulet.',
+        getChapterEntries: (c) => entries[c.id],
+        wordBudget: 20,
+      }),
+    )
+    expect(result.block).toContain('(excerpt) The amulet lay under the altar.')
+    expect(result.block).not.toContain('Kael walked')
+  })
+
+  it('searches a bounded number of unindexed entries, newest chapters first', () => {
+    const chapters = Array.from({ length: 50 }, (_, i) => chapter(`u${i}`, i + 1))
+    const read: string[] = []
+    recallMemories(
+      input({
+        chapters,
+        userInput: 'Joren',
+        sceneNames: ['Joren'],
+        getChapterEntries: (c) => {
+          read.push(c.id)
+          return Array.from(
+            { length: 10 },
+            (_, i) => ({ id: `${c.id}-${i}`, type: 'narration', content: 'Joren.' }) as StoryEntry,
+          )
+        },
+      }),
+    )
+    expect(read).toHaveLength(RECALL_SCAN_ENTRIES / 10)
+    expect(read[0]).toBe('u49')
   })
 })

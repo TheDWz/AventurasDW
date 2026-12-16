@@ -1,7 +1,8 @@
 ---
 summary:
   'In Recall mode, read each chapter once in the background into memory records, and recall them
-  each turn by local matching, never by a model call or a chapter read.'
+  each turn by local matching, never by a model call; a chapter not read yet is searched as text,
+  within a fixed bound.'
 tags: [persistence, performance]
 scope: [src/lib/services/ai/retrieval]
 ---
@@ -51,10 +52,13 @@ count on.
   and needs no account of what they chose. Record names are matched against the action, recent text
   and scene names, through lorebook aliases at read time, weighted by rarity across the story's
   records so the protagonist does not flood the block; a record matching two names outranks one
-  matching one. Uncommon words of the action and a second pass, which reaches records about what the
-  first pass's records name, add score but never count as a name matched. Capped per chapter and per
-  entity, within a word budget. Chapters without records yet are searched as plain text, so a story
-  still being indexed is not left without memory.
+  matching one. A name in more than a quarter of the records still scores but counts as no name
+  matched, and cannot carry a record past the cap of the name it is about. Uncommon words of the
+  action and a second pass, which reaches records about what the first pass's records name, add
+  score but never count as a name matched. Capped per chapter and per entity, within a word budget.
+  Chapters without records yet are searched as plain text, so a story still being indexed is not
+  left without memory: the newest 200 of their entries, since the search is on the turn's path, with
+  paragraphs weighted by rarity the same way and those naming only common names left out.
 
 ### Consequences
 

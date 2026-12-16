@@ -7,7 +7,8 @@ Decisions that govern this directory and everything under it. Read the record be
 it covers.
 
 - In Recall mode, read each chapter once in the background into memory records, and recall them each
-  turn by local matching, never by a model call or a chapter read.
+  turn by local matching, never by a model call; a chapter not read yet is searched as text, within
+  a fixed bound.
   [chapter-memory-recall](../../../../../docs/decisions/2026-12-16-chapter-memory-recall.md)
 
 <!-- END GENERATED: decisions -->
