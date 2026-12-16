@@ -58,6 +58,42 @@ describe('indexChapterMemories', () => {
     expect(saved.map((w) => w.chapterId)).toEqual(['c1'])
   })
 
+  it('puts a window that failed before behind the rest, and gives up on it after three tries', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const failures = new Map<string, number>()
+    let order: string[] = []
+    const { d } = deps({
+      extract: async (_s, chapter) => {
+        order.push(chapter.id)
+        if (chapter.id === 'c2') throw new Error('always fails')
+        return [record]
+      },
+    })
+    const pass = () =>
+      indexChapterMemories(
+        {
+          storyId: 's1',
+          chapters,
+          getChapterEntries: read,
+          signal: new AbortController().signal,
+          failures,
+        },
+        d,
+      )
+
+    await pass()
+    expect(order).toEqual(['c2', 'c1'])
+
+    order = []
+    await pass()
+    expect(order).toEqual(['c1', 'c2'])
+
+    await pass()
+    order = []
+    await pass()
+    expect(order).toEqual(['c1'])
+  })
+
   it('stops at an abort without storing the window in flight', async () => {
     const controller = new AbortController()
     const { d, saved } = deps({

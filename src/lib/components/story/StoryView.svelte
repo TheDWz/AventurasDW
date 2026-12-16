@@ -89,8 +89,10 @@
   })
 
   // Recall's indexing runs between turns only: a turn aborts it, so the extraction call never
-  // competes with the narrator for the provider, and the next quiet moment re-plans it.
-  $effect(() => {
+  // competes with the narrator for the provider, and the next quiet moment re-plans it. The key
+  // holds only what changes the plan, so an unrelated story or settings write leaves a pass in
+  // flight alone.
+  const recallIndexKey = $derived.by(() => {
     const storyId = story.currentStory?.id
     const timelineFill = settings.systemServicesSettings.timelineFill
     const chapters = story.currentBranchChapters
@@ -101,8 +103,18 @@
       story.memoryConfig.enableRetrieval &&
       !ui.isGenerating &&
       chapters.length > 0
-    if (!wanted) return
-    untrack(() => chapterMemory.start(storyId, chapters, story.getChapterEntries.bind(story)))
+    if (!wanted) return null
+    const bounds = chapters.map((c) => `${c.id}:${c.startEntryId}:${c.endEntryId}`).join(',')
+    return `${storyId}|${story.currentStory?.currentBranchId ?? ''}|${bounds}`
+  })
+
+  $effect(() => {
+    if (!recallIndexKey) return
+    untrack(() => {
+      const storyId = story.currentStory?.id
+      if (!storyId) return
+      chapterMemory.start(storyId, story.currentBranchChapters, story.getChapterEntries.bind(story))
+    })
     return () => chapterMemory.stop()
   })
 

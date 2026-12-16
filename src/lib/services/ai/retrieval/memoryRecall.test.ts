@@ -101,6 +101,43 @@ describe('recallMemories', () => {
     expect(result.block).not.toContain('The Oracle spoke once.')
   })
 
+  it('ranks a named match above a record that shares only words of the action', () => {
+    const filler = Array.from({ length: 10 }, (_, i) => rec(`Mira rested ${i}.`, ['Mira']))
+    const result = recallMemories(
+      input({
+        windows: [
+          win('c1', [
+            ...filler,
+            rec('Kael quietly searched the cellar carefully.', ['Kael']),
+            rec('The Ferryman waited.', ['Ferryman']),
+          ]),
+        ],
+        userInput: 'I quietly and carefully look for the Ferryman.',
+        wordBudget: 6,
+      }),
+    )
+    expect(result.block).toContain('The Ferryman waited.')
+    expect(result.block).not.toContain('Kael quietly searched')
+  })
+
+  it('ranks a direct match above a record reached only at one remove', () => {
+    const result = recallMemories(
+      input({
+        windows: [
+          win('c1', [
+            rec('Joren buried the ledger under the old oak.', ['Joren', 'ledger', 'old oak']),
+            rec('The ledger was hidden in the old oak.', ['ledger', 'old oak']),
+            rec('Joren sang.', ['Joren']),
+          ]),
+        ],
+        userInput: 'I find Joren.',
+        wordBudget: 10,
+      }),
+    )
+    expect(result.block).toContain('Joren sang.')
+    expect(result.block).not.toContain('The ledger was hidden')
+  })
+
   it("matches a record's old name through the lorebook's aliases", () => {
     const result = recallMemories(
       input({

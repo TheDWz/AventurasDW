@@ -37,9 +37,13 @@ const SECOND_PASS_WEIGHT = 0.5
 
 /** A record matching what the player typed counts for more than one matching the scene. */
 const ACTION_WEIGHT = 1.5
-/** Words of the action searched in record text are worth less than a name. */
+/**
+ * Words of the action searched in record text are worth less than a name, and only rare ones
+ * count: "through" or "around" in a record says nothing about it.
+ */
 const ACTION_WORD_WEIGHT = 0.5
 const ACTION_WORD_MIN_LENGTH = 5
+const ACTION_WORD_MAX_SHARE = 0.1
 /** At most this much extra for the newest chapter over the oldest. */
 const RECENCY_BONUS = 0.2
 
@@ -79,7 +83,7 @@ interface Candidate {
   order: number
   terms: Set<string>
   score: number
-  /** Distinct things matched; two outrank any one. */
+  /** Distinct scene names matched directly; two outrank any one. */
   hits: number
   groups: string[]
 }
@@ -177,8 +181,10 @@ export function recallMemories(input: RecallInput): RecallResult {
   const wordDf = new Map<string, number>()
   const recordHasWord = (c: Candidate, word: string) =>
     entityNameMatches(word, c.record.text.toLowerCase())
+  const commonWord = Math.max(2, candidates.length * ACTION_WORD_MAX_SHARE)
   for (const word of wordsOfAction) {
-    wordDf.set(word, candidates.filter((c) => recordHasWord(c, word)).length)
+    const count = candidates.filter((c) => recordHasWord(c, word)).length
+    if (count > 0 && count <= commonWord) wordDf.set(word, count)
   }
 
   for (const c of candidates) {
@@ -188,16 +194,18 @@ export function recallMemories(input: RecallInput): RecallResult {
       c.hits++
       c.groups.push(t)
     }
-    for (const word of wordsOfAction) {
-      if (c.terms.has(word) || !wordDf.get(word) || !recordHasWord(c, word)) continue
-      c.score += idf(wordDf.get(word)!) * ACTION_WORD_WEIGHT
-      c.hits++
+    // Score only, never `hits`: a word is weaker evidence than a name, and a word of a name
+    // the record already matched ("brass" in "brass key") is no evidence at all.
+    const nameWords = new Set([...c.terms].flatMap((t) => t.split(' ')))
+    for (const [word, count] of wordDf) {
+      if (nameWords.has(word) || !recordHasWord(c, word)) continue
+      c.score += idf(count) * ACTION_WORD_WEIGHT
     }
     c.score *= recency(c.chapter)
   }
 
   // Second pass: what the first pass found names things the scene does not, and those are
-  // reached at one remove.
+  // reached at one remove. Score only, so they rank below every direct match of two names.
   const seeds = new Set<string>()
   for (const c of rank(candidates.filter((c) => c.score > 0)).slice(0, SECOND_PASS_SEEDS)) {
     for (const t of c.terms) if (!inScene.has(t)) seeds.add(t)
@@ -207,7 +215,6 @@ export function recallMemories(input: RecallInput): RecallResult {
     for (const t of c.terms) {
       if (!seeds.has(t)) continue
       c.score += idf(df.get(t)!) * SECOND_PASS_WEIGHT
-      c.hits++
       c.groups.push(t)
     }
     c.score *= recency(c.chapter)

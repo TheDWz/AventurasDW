@@ -50,8 +50,12 @@ export function memoryWindowText(entries: StoryEntry[]): string {
     .join('\n\n')
 }
 
+/**
+ * Content only, never ids: an import gives every entry a new id, and records that arrived with
+ * a synced story must still match the text they were read from.
+ */
 export async function memoryWindowHash(entries: StoryEntry[]): Promise<string> {
-  const source = entries.map((e) => `${e.id}\n${e.content}`).join('\u0000')
+  const source = entries.map((e) => `${e.type}\n${e.content}`).join('\u0000')
   return sha256Hex(new TextEncoder().encode(source))
 }
 

@@ -38,6 +38,18 @@ export interface MemoryIndexInput {
   chapters: Chapter[]
   getChapterEntries: (chapter: Chapter) => StoryEntry[]
   signal: AbortSignal
+  /**
+   * Failed attempts per window, kept by the caller across passes. Keyed by content hash too, so
+   * an edit to the window's entries gives it a fresh start.
+   */
+  failures?: Map<string, number>
+}
+
+/** Attempts a window gets before it is left alone until the app restarts or its text changes. */
+export const MAX_WINDOW_ATTEMPTS = 3
+
+function failureKey(item: { chapter: Chapter; windowIndex: number; sourceHash: string }): string {
+  return `${item.chapter.id}:${item.windowIndex}:${item.sourceHash}`
 }
 
 export interface MemoryIndexResult {
@@ -46,15 +58,15 @@ export interface MemoryIndexResult {
 }
 
 /**
- * One pass. A window that fails is left for the next pass rather than retried here: the next
- * pass comes with the next turn, chapter or story load, which is soon enough, and retrying now
- * would hammer a provider that is down.
+ * One pass. A window that fails is left for the next pass rather than retried here, and goes
+ * behind every window that has not failed: a pass is often cut short by the next turn, and one
+ * window that always fails must not take every pass's only call.
  */
 export async function indexChapterMemories(
   input: MemoryIndexInput,
   deps: MemoryIndexerDeps,
 ): Promise<MemoryIndexResult> {
-  const { storyId, chapters, getChapterEntries, signal } = input
+  const { storyId, chapters, getChapterEntries, signal, failures = new Map() } = input
   const result: MemoryIndexResult = { extracted: 0, failed: 0 }
 
   const stored = await deps.loadWindows(storyId)
@@ -75,7 +87,12 @@ export async function indexChapterMemories(
     })
   report()
 
-  for (const item of work.pending) {
+  const attempts = (item: (typeof work.pending)[number]) => failures.get(failureKey(item)) ?? 0
+  const queue = work.pending
+    .filter((item) => attempts(item) < MAX_WINDOW_ATTEMPTS)
+    .sort((a, b) => attempts(a) - attempts(b))
+
+  for (const item of queue) {
     if (signal.aborted) break
     try {
       const records = await deps.extract(storyId, item.chapter, item.entries, signal)
@@ -91,6 +108,7 @@ export async function indexChapterMemories(
       })
       if (!stored) {
         result.failed++
+        failures.set(failureKey(item), attempts(item) + 1)
         continue
       }
       result.extracted++
@@ -101,6 +119,7 @@ export async function indexChapterMemories(
     } catch (error) {
       if (signal.aborted) break
       result.failed++
+      failures.set(failureKey(item), attempts(item) + 1)
       log('Window extraction failed; left for the next pass', {
         chapter: item.chapter.number,
         window: item.windowIndex,

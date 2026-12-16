@@ -20,6 +20,8 @@ class ChapterMemoryStore {
   running = $state(false)
 
   private controller: AbortController | null = null
+  /** Failed extraction attempts per window, for this run of the app. */
+  private readonly failures = new Map<string, number>()
 
   /** Starts a pass for the story, ending any pass already running. */
   start(storyId: string, chapters: Chapter[], getChapterEntries: (c: Chapter) => StoryEntry[]) {
@@ -30,7 +32,7 @@ class ChapterMemoryStore {
     this.running = true
 
     void indexChapterMemories(
-      { storyId, chapters, getChapterEntries, signal: controller.signal },
+      { storyId, chapters, getChapterEntries, signal: controller.signal, failures: this.failures },
       {
         loadWindows: (id) => database.getChapterMemories(id),
         putWindow: (window) => database.putChapterMemoryWindow(window),

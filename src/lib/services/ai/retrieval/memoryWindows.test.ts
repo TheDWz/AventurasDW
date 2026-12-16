@@ -33,6 +33,14 @@ describe('splitMemoryWindows', () => {
   })
 })
 
+describe('memoryWindowHash', () => {
+  it('ignores entry ids, which an import replaces', async () => {
+    const original = await memoryWindowHash([entry('a', 10, 'Mira ran.')])
+    expect(await memoryWindowHash([entry('imported-a', 10, 'Mira ran.')])).toBe(original)
+    expect(await memoryWindowHash([entry('a', 10, 'Mira walked.')])).not.toBe(original)
+  })
+})
+
 describe('planMemoryWork', () => {
   const entries: Record<string, StoryEntry[]> = {
     c1: [entry('a', 60), entry('b', 60)],
