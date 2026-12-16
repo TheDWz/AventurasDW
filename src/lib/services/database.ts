@@ -24,6 +24,7 @@ import type {
   EntryPreview,
   PersistentRetryState,
   StyleReview,
+  ChapterMemoryWindow,
   TimeTracker,
   TimeAnchor,
   EmbeddedImage,
@@ -59,7 +60,7 @@ import {
 import type { PackExport } from '#lib/services/packs/validation.ts'
 import type { SyncEntityType, SyncPeer, SyncSection, SyncVector } from '#lib/types/sync.ts'
 import { readStorySettings } from '#lib/utils/storySettings.ts'
-import { toStyleReview, validPhrases } from '#lib/services/ai/sdk/schemas/index.ts'
+import { memoryRecords, toStyleReview, validPhrases } from '#lib/services/ai/sdk/schemas/index.ts'
 import { uniqueTerms } from '#lib/utils/text.ts'
 import { stringToDescriptors } from '#lib/utils/visualDescriptors.ts'
 import {
@@ -251,6 +252,34 @@ function readPhrases(json: string) {
     return validPhrases(JSON.parse(json))
   } catch {
     return null
+  }
+}
+
+interface ChapterMemoryRow {
+  id: string
+  story_id: string
+  chapter_id: string
+  window_index: number
+  source_hash: string
+  records: string
+  created_at: number
+}
+
+function rowToChapterMemoryWindow(row: ChapterMemoryRow): ChapterMemoryWindow {
+  let records: unknown = []
+  try {
+    records = JSON.parse(row.records)
+  } catch {
+    // An unreadable row reads as empty; its hash still matches, so it is not re-read forever.
+  }
+  return {
+    id: row.id,
+    storyId: row.story_id,
+    chapterId: row.chapter_id,
+    windowIndex: row.window_index,
+    sourceHash: row.source_hash,
+    records: memoryRecords(records),
+    createdAt: row.created_at,
   }
 }
 
@@ -4576,6 +4605,60 @@ class DatabaseService {
       console.warn('[Database] Style review not stored', { entryId: review.entryId, error })
       return false
     }
+  }
+
+  // ===== Chapter Memory Operations =====
+
+  async getChapterMemories(storyId: string): Promise<ChapterMemoryWindow[]> {
+    const db = await this.getDb()
+    const rows = await db.select<ChapterMemoryRow[]>(
+      'SELECT * FROM chapter_memories WHERE story_id = ? ORDER BY chapter_id, window_index',
+      [storyId],
+    )
+    return rows.map(rowToChapterMemoryWindow)
+  }
+
+  /**
+   * Replaces whatever the chapter held at that window. False when it could not be stored, e.g.
+   * the chapter was deleted while its text was being read.
+   */
+  async putChapterMemoryWindow(window: ChapterMemoryWindow): Promise<boolean> {
+    try {
+      await this.transaction([
+        statement('DELETE FROM chapter_memories WHERE chapter_id = ? AND window_index = ?', [
+          window.chapterId,
+          window.windowIndex,
+        ]),
+        statement(
+          `INSERT INTO chapter_memories
+             (id, story_id, chapter_id, window_index, source_hash, records, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            window.id,
+            window.storyId,
+            window.chapterId,
+            window.windowIndex,
+            window.sourceHash,
+            JSON.stringify(window.records),
+            window.createdAt,
+          ],
+        ),
+      ])
+      return true
+    } catch (error) {
+      console.warn('[Database] Chapter memory not stored', { chapterId: window.chapterId, error })
+      return false
+    }
+  }
+
+  /** Drops a chapter's windows from `fromIndex` on, for a chapter whose text got shorter. */
+  async deleteChapterMemoryWindows(chapterId: string, fromIndex: number): Promise<void> {
+    await this.runStatement(
+      statement('DELETE FROM chapter_memories WHERE chapter_id = ? AND window_index >= ?', [
+        chapterId,
+        fromIndex,
+      ]),
+    )
   }
 
   // ===== Time Anchor Operations =====

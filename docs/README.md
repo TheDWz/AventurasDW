@@ -25,3 +25,12 @@ the `AGENTS.md` their `scope` generates or an `ADR(slug)` comment. New decisions
 - Store each style review on the narration it ran after and read it from the current path, so
   reviews roll back and branch with entries and a failure never replaces guidance.
   [style-reviews-live-on-entries](decisions/2026-12-04-style-reviews-live-on-entries.md)
+- In Recall mode, read each chapter once in the background into memory records, and recall them each
+  turn by local matching, never by a model call or a chapter read.
+  [chapter-memory-recall](decisions/2026-12-16-chapter-memory-recall.md)
+
+## performance: WebView heap, rendering cost, and what moves to the Rust layer
+
+- In Recall mode, read each chapter once in the background into memory records, and recall them each
+  turn by local matching, never by a model call or a chapter read.
+  [chapter-memory-recall](decisions/2026-12-16-chapter-memory-recall.md)

@@ -107,6 +107,7 @@
         data.worldStateRecords,
         data.worldStateMarks,
         data.styleReviews,
+        data.chapterMemories,
       )
     }, 'Aventuras (.avt)')
   }

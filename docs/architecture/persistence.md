@@ -68,6 +68,8 @@ The database, the native layer that moves bytes around it, and the settings blob
   that was stored. It is per list: a keyword that repeats the entry's name or an alias is the
   cleaner's and the merge's to drop, not the writers'. A stored `injection` that is not an object
   reads as the default, and vault `entries` that are not a list read as `[]`.
+- **`chapter_memories`** (migration 050): Recall's records, one row per chapter window; see
+  [chapter-memory-recall](../decisions/2026-12-16-chapter-memory-recall.md).
 - **`style_reviews`** (migration 049): one row per reviewed narration; see
   [style-reviews-live-on-entries](../decisions/2026-12-04-style-reviews-live-on-entries.md).
 - **`stories.retry_state` is a JSON blob**, so fields are added inside it rather than by migration —

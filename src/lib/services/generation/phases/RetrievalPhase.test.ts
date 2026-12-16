@@ -355,6 +355,86 @@ describe('RetrievalPhase', () => {
     expect(timelineSpy.mock.calls[0][2]).toContain('[character] Aria')
   })
 
+  describe('in Recall mode', () => {
+    const recallResult = { block: '[RECALLED]', records: 2, passages: 0, unindexedChapters: 0 }
+
+    it('recalls alongside stage A, with the scene names, and skips the model-driven modes', async () => {
+      const order: string[] = []
+      const recallSpy = vi.fn(async (options: { sceneNames: string[] }) => {
+        order.push('recall')
+        expect(options.sceneNames).toEqual(['Aria'])
+        return recallResult
+      })
+      const timelineSpy = vi.fn()
+      const agenticSpy = vi.fn()
+
+      const deps = makeMockDependencies({
+        shouldUseRecall: () => true,
+        recallMemories: recallSpy,
+        runTimelineFill: timelineSpy,
+        runAgenticRetrieval: agenticSpy,
+        buildWorldStateContext: async (_ws, _input, _recent, options) => {
+          options?.onSceneEntities?.([{ type: 'character', name: 'Aria' }])
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          order.push('worldState')
+          return { tier1: [], tier2: [], tier3: [], contextBlock: '## World State', all: [] }
+        },
+      })
+
+      let finalResult: any = null
+      for await (const event of phase().execute({
+        context: makeMockContext(),
+        dependencies: deps,
+        memoryRetrievalEnabled: true,
+      })) {
+        if (event.type === 'phase_complete') finalResult = event.result
+      }
+
+      expect(order).toEqual(['recall', 'worldState'])
+      expect(timelineSpy).not.toHaveBeenCalled()
+      expect(agenticSpy).not.toHaveBeenCalled()
+      expect(finalResult.chapterContext).toBe('[RECALLED]')
+      expect(finalResult.combinedContext).toContain('[RECALLED]')
+    })
+
+    it('does not recall when memory retrieval is off', async () => {
+      const recallSpy = vi.fn(async () => recallResult)
+      const deps = makeMockDependencies({ shouldUseRecall: () => true, recallMemories: recallSpy })
+
+      for await (const _ of phase().execute({
+        context: makeMockContext(),
+        dependencies: deps,
+        memoryRetrievalEnabled: false,
+      })) {
+        // drain
+      }
+
+      expect(recallSpy).not.toHaveBeenCalled()
+    })
+
+    it('keeps the turn going when recall fails', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const deps = makeMockDependencies({
+        shouldUseRecall: () => true,
+        recallMemories: async () => {
+          throw new Error('database locked')
+        },
+      })
+
+      let finalResult: any = null
+      for await (const event of phase().execute({
+        context: makeMockContext(),
+        dependencies: deps,
+        memoryRetrievalEnabled: true,
+      })) {
+        if (event.type === 'phase_complete') finalResult = event.result
+      }
+
+      expect(finalResult.chapterContext).toBeNull()
+      expect(finalResult.lorebookContext).toBe('## Lorebook Context')
+    })
+  })
+
   it('emits aborted event when abortSignal is triggered', async () => {
     const phase = new RetrievalPhase()
     const controller = new AbortController()

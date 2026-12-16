@@ -6,6 +6,12 @@
  */
 
 import * as z from 'zod'
+import {
+  CHAPTER_MEMORY_KINDS,
+  type ChapterMemoryKind,
+  type ChapterMemoryRecord,
+} from '#lib/types/index.ts'
+import { uniqueTerms } from '#lib/utils/text.ts'
 
 export const chapterAnalysisSchema = z.object({
   shouldCreateChapter: z.boolean().describe('true if content forms a complete narrative arc'),
@@ -51,3 +57,45 @@ export const chapterTimelineSchema = z.object({
 })
 
 export type ChapterTimelineEstimate = z.infer<typeof chapterTimelineSchema>
+
+/**
+ * `kind` is a plain string rather than an enum: a weak model that invents a seventh kind should
+ * cost that record its label, not the whole window. `memoryRecords` maps it back.
+ */
+export const chapterMemoryExtractionSchema = z.object({
+  records: z
+    .array(
+      z.object({
+        kind: z.string().describe(`One of: ${CHAPTER_MEMORY_KINDS.join(', ')}`),
+        text: z
+          .string()
+          .describe('One standalone sentence, past tense, with names instead of pronouns'),
+        names: z
+          .array(z.string())
+          .describe(
+            'Every character, place and object the sentence involves, as named in the text',
+          ),
+      }),
+    )
+    .describe('What a reader would need to remember from this passage later'),
+})
+
+/** Records as stored or returned, with anything unreadable dropped rather than thrown on. */
+export function memoryRecords(raw: unknown): ChapterMemoryRecord[] {
+  if (!Array.isArray(raw)) return []
+  const out: ChapterMemoryRecord[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const { kind, text, names } = item as Record<string, unknown>
+    if (typeof text !== 'string' || !text.trim()) continue
+    const key = typeof kind === 'string' ? kind.trim().toLowerCase() : ''
+    out.push({
+      kind: (CHAPTER_MEMORY_KINDS as readonly string[]).includes(key)
+        ? (key as ChapterMemoryKind)
+        : 'event',
+      text: text.trim(),
+      names: uniqueTerms(Array.isArray(names) ? names : []),
+    })
+  }
+  return out
+}

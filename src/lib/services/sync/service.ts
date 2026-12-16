@@ -114,6 +114,7 @@ class SyncService {
       storedRecords,
       worldStateMarks,
       styleReviews,
+      chapterMemories,
     ] = await Promise.all([
       database.getStoryEntries(storyId),
       database.getCharacters(storyId),
@@ -130,6 +131,7 @@ class SyncService {
       database.getWorldStateRecordsForStory(storyId),
       database.getWorldStateMarksForStory(storyId).then(marksForExport),
       database.getStyleReviews(storyId),
+      database.getChapterMemories(storyId),
     ])
 
     const worldStateRecords = recordsForExport(storedRecords, tracking, Date.now(), worldStateMarks)
@@ -155,6 +157,7 @@ class SyncService {
       ...(timeAnchors.length > 0 ? { timeAnchors } : {}),
       ...(worldStateRecords.length > 0 ? { worldStateRecords } : {}),
       ...(styleReviews.length > 0 ? { styleReviews } : {}),
+      ...(chapterMemories.length > 0 ? { chapterMemories } : {}),
       // Always written, empty included: import reads an absent field as a file from before marks.
       worldStateMarks,
       // Omitted rather than written as null, so a story with no pack keeps the shape that takes

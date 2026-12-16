@@ -27,6 +27,7 @@ import {
   formatAlreadyInContext,
   type ContextEntity,
 } from '#lib/services/ai/retrieval/alreadyInContext.ts'
+import type { RecallResult } from '#lib/services/ai/retrieval/memoryRecall.ts'
 import { joinPromptBlocks } from '#lib/utils/promptBlocks.ts'
 import { NO_ACTIVITY, failStep, type ActivityReporter } from '#lib/services/activity/index.ts'
 
@@ -35,6 +36,15 @@ export interface RetrievalDependencies {
   /** Absent in tests and anywhere reporting is not wired; see NO_ACTIVITY. */
   activity?: ActivityReporter
   shouldUseAgenticRetrieval: () => boolean
+  /** Absent where Recall is not wired; the phase then never takes that mode. */
+  shouldUseRecall?: () => boolean
+  recallMemories?: (options: {
+    userInput: string
+    recentEntries: GenerationContext['visibleEntries']
+    chapters: GenerationContext['worldState']['chapters']
+    worldState: GenerationContext['worldState']
+    sceneNames: string[]
+  }) => Promise<RecallResult>
   runAgenticRetrieval: (options: {
     userInput: string
     recentEntries: GenerationContext['visibleEntries']
@@ -207,6 +217,38 @@ export class RetrievalPhase {
       )
     }
 
+    // Recall makes no model call and needs no account of what Stage A chose, so unlike the
+    // other memory modes it runs here, alongside the two Tier 3 passes, instead of after them.
+    const memoryWanted =
+      chapters.length > 0 && memoryRetrievalEnabled && memoryConfig.enableRetrieval
+    const recallMemories = dependencies.recallMemories
+    const useRecall = memoryWanted && !!recallMemories && !!dependencies.shouldUseRecall?.()
+    if (useRecall) {
+      const recallStepId = activity.startStep('Memory recall', { parentId: retrievalStepId })
+      stageA.push(
+        sceneEntities
+          .then((scene) =>
+            recallMemories({
+              userInput: userAction.content,
+              recentEntries: visibleEntries,
+              chapters,
+              worldState,
+              sceneNames: scene.map((e) => e.name),
+            }),
+          )
+          .then(
+            (result) => {
+              chapterContext = result.block || null
+              activity.endStep(recallStepId, 'done', describeRecall(result))
+            },
+            (err) => {
+              failStep(activity, recallStepId, err)
+              console.warn('[RetrievalPhase] Memory recall failed (non-fatal):', err)
+            },
+          ),
+      )
+    }
+
     await Promise.all(stageA)
 
     if (abortSignal?.aborted) {
@@ -235,7 +277,9 @@ export class RetrievalPhase {
     // have nothing to search and the run is a wasted agent loop.
     const useAgenticRetrieval = dependencies.shouldUseAgenticRetrieval() && chapters.length > 0
 
-    if (chapters.length > 0 && memoryRetrievalEnabled && memoryConfig.enableRetrieval) {
+    if (useRecall) {
+      // Ran in Stage A.
+    } else if (memoryWanted) {
       const alreadyInContext = contextInventoryComplete
         ? formatAlreadyInContext(worldStateEntities, lorebookEntities)
         : ''
@@ -348,4 +392,16 @@ export class RetrievalPhase {
       ),
     }
   }
+}
+
+function describeRecall(result: RecallResult): string {
+  const parts = [`${result.records} record${result.records === 1 ? '' : 's'}`]
+  if (result.passages > 0)
+    parts.push(`${result.passages} excerpt${result.passages === 1 ? '' : 's'}`)
+  if (result.unindexedChapters > 0) {
+    parts.push(
+      `${result.unindexedChapters} chapter${result.unindexedChapters === 1 ? '' : 's'} not indexed yet`,
+    )
+  }
+  return parts.join(', ')
 }

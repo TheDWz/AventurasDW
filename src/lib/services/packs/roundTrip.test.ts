@@ -82,6 +82,7 @@ vi.mock('#lib/services/database.ts', () => ({
     getChapters: vi.fn(async () => []),
     getTimeAnchors: vi.fn(async () => []),
     getStyleReviews: vi.fn(async () => []),
+    getChapterMemories: vi.fn(async () => []),
     getWorldStateRecordsForStory: vi.fn(async () => []),
     getWorldStateMarksForStory: vi.fn(async () => []),
     setTimeAnchor: vi.fn(async () => {}),

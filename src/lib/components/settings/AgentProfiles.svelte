@@ -99,6 +99,12 @@
       icon: Clock,
       description: 'Fills timeline gaps',
     },
+    {
+      id: 'memoryExtraction',
+      label: 'Memory Extraction',
+      icon: Brain,
+      description: 'Indexes chapters for Recall',
+    },
     // Suggestions tasks
     {
       id: 'suggestions',

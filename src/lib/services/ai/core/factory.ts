@@ -16,6 +16,7 @@ import { WorldStateInjector, type WorldStateInjectorConfig } from '../generation
 import { LoreManagementService } from '../lorebook/LoreManagementService'
 import { AgenticRetrievalService } from '../retrieval/AgenticRetrievalService'
 import { TimelineFillService } from '../retrieval/TimelineFillService'
+import { ChapterMemoryExtractionService } from '../retrieval/ChapterMemoryExtractionService'
 import {
   EntryRetrievalService,
   getEntryRetrievalConfigFromSettings,
@@ -136,6 +137,10 @@ export class ServiceFactory {
   createChapterQueryService(): TimelineFillService {
     const timelineFillSettings = settings.systemServicesSettings.timelineFill
     return new TimelineFillService('chapterQuery', timelineFillSettings.maxQueries)
+  }
+
+  createChapterMemoryExtractionService(): ChapterMemoryExtractionService {
+    return new ChapterMemoryExtractionService('memoryExtraction')
   }
 
   /**

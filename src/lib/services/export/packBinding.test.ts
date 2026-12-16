@@ -55,6 +55,7 @@ vi.mock('#lib/services/database.ts', () => ({
     getWorldStateRecordsForStory: vi.fn(async () => []),
     getWorldStateMarksForStory: vi.fn(async () => []),
     getStyleReviews: vi.fn(async () => db.styleReviews),
+    getChapterMemories: vi.fn(async () => []),
     setTimeAnchor: vi.fn(async () => {}),
     getStoryPackId: vi.fn(async () => db.storyPackId),
     getPack: vi.fn(async () => db.pack),
@@ -236,7 +237,7 @@ describe('exportToAventura — styleReviews', () => {
 
     const file = await exportedFile(db.styleReviews)
 
-    expect(file.version).toBe('1.12.0')
+    expect(file.version).toBe('1.13.0')
     expect(file.styleReviews).toEqual(db.styleReviews)
     expect(file).not.toHaveProperty('styleReviewState')
   })

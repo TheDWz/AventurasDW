@@ -14,6 +14,7 @@ import type {
   Chapter,
   TimeAnchor,
   StyleReview,
+  ChapterMemoryWindow,
   WorldStateMark,
   WorldStateRecord,
   Entry,
@@ -41,6 +42,7 @@ export interface StoryExportData {
   worldStateRecords: WorldStateRecord[]
   worldStateMarks: WorldStateMark[]
   styleReviews: StyleReview[]
+  chapterMemories: ChapterMemoryWindow[]
   /**
    * The story's prompt pack, as much of it as can safely travel. Null when the story has no pack
    * row to point at (a story predating the column, or one whose pack has since been deleted) —
@@ -139,6 +141,7 @@ export async function gatherStoryData(
     worldStateRecords,
     worldStateMarks,
     styleReviews,
+    chapterMemories,
   ] = await Promise.all([
     database.getStoryEntries(storyId),
     database.getCharacters(storyId),
@@ -155,6 +158,7 @@ export async function gatherStoryData(
     database.getWorldStateRecordsForStory(storyId),
     database.getWorldStateMarksForStory(storyId).then(marksForExport),
     database.getStyleReviews(storyId),
+    database.getChapterMemories(storyId),
   ])
 
   return {
@@ -173,6 +177,7 @@ export async function gatherStoryData(
     worldStateRecords: recordsForExport(worldStateRecords, tracking, Date.now(), worldStateMarks),
     worldStateMarks,
     styleReviews,
+    chapterMemories,
   }
 }
 

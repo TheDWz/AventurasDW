@@ -70,6 +70,40 @@ const chapterTimelinePromptTemplate: PromptTemplate = {
 Estimate the in-story time elapsed during this chapter.`,
 }
 
+const chapterMemoryExtractionPromptTemplate: PromptTemplate = {
+  id: 'chapter-memory-extraction',
+  name: 'Chapter Memory Extraction',
+  category: 'service',
+  description: 'Extracts standalone memory records from a passage of a chapter, for Recall',
+  content: `Extract what a narrator would need to remember from this passage of a story, many chapters from now, with nothing else in front of them.
+
+Every record you write is found later by the names in it and shown on its own, out of order, beside records from other chapters. So each one must make sense alone.
+
+## Each record
+- **text**: one sentence, past tense. Use names, never pronouns: "Mira gave Joren the brass key to the mill", not "She gave him the key". Keep the concrete detail (the object, the number, the place, the exact wording of a promise) because that detail is the reason the record exists.
+- **kind**: event (something happened), fact (something learned about a person, place or thing), relationship (how two characters stand with each other changed or was revealed), promise (a vow, deal, debt, threat or plan made), object (an item gained, lost, hidden, given or damaged, and where it ended up), quote (a line of dialogue worth keeping word for word; put the speaker's name and the line in the text).
+- **names**: every character, place and object the sentence involves, spelled as the passage spells them.
+
+## What to keep
+- Specifics a one-paragraph chapter summary would drop: who was promised what, what was hidden where, what a character admitted, what was said that will matter.
+- Anything a later scene might call back to.
+
+## What to skip
+- Scenery, mood and movement that changes nothing.
+- Interpretation of what the passage means.
+- The player's typed actions that the narration did not carry out: an [ACTION] is what the player tried, the [NARRATIVE] after it is what happened.
+
+Write between 6 and 15 records. Fewer is right for a quiet passage; never invent detail to reach a number.`,
+  userContent: `Chapter {{ chapterNumber }}{% if chapterTitle != blank %}: {{ chapterTitle }}{% endif %}
+
+PASSAGE:
+"""
+{{ passage }}
+"""
+
+Extract the memory records for this passage.`,
+}
+
 const retrievalDecisionPromptTemplate: PromptTemplate = {
   id: 'retrieval-decision',
   name: 'Retrieval Decision',
@@ -282,6 +316,7 @@ export const memoryTemplates: PromptTemplate[] = [
   chapterAnalysisPromptTemplate,
   chapterSummarizationPromptTemplate,
   chapterTimelinePromptTemplate,
+  chapterMemoryExtractionPromptTemplate,
   retrievalDecisionPromptTemplate,
   loreManagementPromptTemplate,
   interactiveLorebookPromptTemplate,

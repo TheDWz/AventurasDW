@@ -95,9 +95,10 @@ other two, memory contributes nothing to the tier sections: it selects no entrie
 
 **Agentic Retrieval** (`src/lib/services/ai/retrieval/AgenticRetrievalService.ts`) is an alternative
 to the static chapter memory fill (`TimelineFillService`). Which one runs is decided by
-`timelineFill.mode` (`'static' | 'agentic'`) via `aiService.shouldUseAgenticRetrieval` — the setting
-is surfaced as **Retrieval Mode** under **Memory Retrieval** in Advanced Settings, and the current
-default for a fresh install is `'agentic'`.
+`timelineFill.mode` (`'static' | 'agentic' | 'recall'`) via `aiService.shouldUseAgenticRetrieval` —
+the setting is surfaced as **Retrieval Mode** under **Memory Retrieval** in Advanced Settings, and
+the current default for a fresh install is `'agentic'`. The third mode, Recall, is
+[chapter-memory-recall](../decisions/2026-12-16-chapter-memory-recall.md).
 
 It runs an agent loop (Vercel AI SDK) whose tools are built by
 `src/lib/services/ai/sdk/tools/retrieval.ts`:

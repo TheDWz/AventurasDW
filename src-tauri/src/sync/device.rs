@@ -99,6 +99,8 @@ mod tests {
         "kept_separate",
         // Written by the app after a counted narration, never by the user.
         "style_reviews",
+        // Derived from a chapter's entries by the app, and re-derived when they change.
+        "chapter_memories",
         // Not part of a pack's export, so a transfer could not carry an edit to it.
         "pack_runtime_variables",
     ];

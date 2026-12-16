@@ -41,6 +41,7 @@ const calls = {
   images: [] as any[],
   anchors: [] as any[],
   reviews: [] as any[],
+  memories: [] as any[],
   branchUpdates: [] as any[],
   currentBranch: [] as any[],
 }
@@ -62,6 +63,7 @@ vi.mock('#lib/services/database.ts', () => ({
     createEmbeddedImage: vi.fn(async (i: any) => void calls.images.push(i)),
     setTimeAnchor: vi.fn(async (a: any) => void calls.anchors.push(a)),
     insertStyleReview: vi.fn(async (r: any) => (calls.reviews.push(r), true)),
+    putChapterMemoryWindow: vi.fn(async (w: any) => (calls.memories.push(w), true)),
     updateBranch: vi.fn(async (id: string, u: any) => void calls.branchUpdates.push({ id, ...u })),
     setStoryCurrentBranch: vi.fn(
       async (s: string, b: string) => void calls.currentBranch.push({ s, b }),
@@ -412,6 +414,64 @@ describe('importFromContent — style reviews', () => {
 
     expect(calls.reviews).toEqual([])
     expect(calls.stories[0]).not.toHaveProperty('styleReviewState')
+  })
+})
+
+describe('importFromContent — chapter memories', () => {
+  const withMemories = (chapterMemories: any[]) =>
+    baseExport({
+      version: '1.13.0',
+      entries: [{ id: 'e1', type: 'narration', content: 'first', parentId: null, position: 0 }],
+      chapters: [
+        {
+          id: 'ch1',
+          number: 1,
+          title: null,
+          startEntryId: 'e1',
+          endEntryId: 'e1',
+          entryCount: 1,
+          summary: 's',
+          startTime: null,
+          endTime: null,
+          keywords: [],
+          characters: [],
+          locations: [],
+          plotThreads: [],
+          emotionalTone: null,
+          branchId: null,
+          createdAt: 1,
+        },
+      ],
+      chapterMemories,
+    })
+  const window = (chapterId: string, records: unknown) => ({
+    id: 'w1',
+    storyId: 'story-old',
+    chapterId,
+    windowIndex: 0,
+    sourceHash: 'abc',
+    records,
+    createdAt: 1,
+  })
+
+  it('binds each window to the imported chapter and keeps only readable records', async () => {
+    const good = { kind: 'promise', text: 'Mira swore to return.', names: ['Mira'] }
+    await exportService.importFromContent(
+      json(withMemories([window('ch1', [good, { kind: 'event' }, { text: 'x', kind: 'odd' }])])),
+    )
+
+    expect(calls.memories).toHaveLength(1)
+    expect(calls.memories[0]).toMatchObject({
+      chapterId: calls.chapters[0].id,
+      storyId: calls.stories[0].id,
+      sourceHash: 'abc',
+      records: [good, { kind: 'event', text: 'x', names: [] }],
+    })
+  })
+
+  it('drops a window whose chapter did not come across', async () => {
+    await exportService.importFromContent(json(withMemories([window('gone', [])])))
+    expect(calls.memories).toEqual([])
   })
 })
 

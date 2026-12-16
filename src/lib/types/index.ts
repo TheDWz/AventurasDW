@@ -130,6 +130,39 @@ export type StyleReview = {
 /** A review the narrator can be given: one that did not fail. */
 export type StyleGuidance = Extract<StyleReview, { failure: null }>
 
+export const CHAPTER_MEMORY_KINDS = [
+  'event',
+  'fact',
+  'relationship',
+  'promise',
+  'object',
+  'quote',
+] as const
+
+export type ChapterMemoryKind = (typeof CHAPTER_MEMORY_KINDS)[number]
+
+/** One thing worth remembering from a chapter, written to be read with nothing around it. */
+export interface ChapterMemoryRecord {
+  kind: ChapterMemoryKind
+  text: string
+  /** Characters, places and objects involved, as the chapter names them. */
+  names: string[]
+}
+
+/**
+ * The records extracted from one run of a chapter's entries. `sourceHash` is the hash of the
+ * entries it was read from, so an edit to them is detected without re-reading the text.
+ */
+export interface ChapterMemoryWindow {
+  id: string
+  storyId: string
+  chapterId: string
+  windowIndex: number
+  sourceHash: string
+  records: ChapterMemoryRecord[]
+  createdAt: number
+}
+
 /** Level of detail requested for chapter summaries. */
 export type SummaryDetail = 'concise' | 'auto' | 'precise'
 

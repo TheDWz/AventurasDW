@@ -22,6 +22,7 @@ import type {
   WorldStateMark,
   WorldStateRecord,
   StyleReview,
+  ChapterMemoryWindow,
   EmbeddedImage,
 } from '#lib/types/index.ts'
 import type {
@@ -107,6 +108,7 @@ export interface AventuraExport {
   worldStateRecords?: WorldStateRecord[] // Added in v1.11.0
   worldStateMarks?: WorldStateMark[] // Added in v1.11.0
   styleReviews?: StyleReview[] // Added in v1.12.0
+  chapterMemories?: ChapterMemoryWindow[] // Added in v1.13.0
 }
 
 /**
@@ -137,8 +139,10 @@ export interface AventuraExport {
  *          Absent from `FEATURE_HISTORY` for the same reason: only Labs stories have any.
  * - v1.12.0 Added styleReviews (one per reviewed narration) and dropped styleReviewState.
  *          Absent from `FEATURE_HISTORY`: a story without reviews is normal.
+ * - v1.13.0 Added chapterMemories (what Recall extracted from each chapter). Absent from
+ *          `FEATURE_HISTORY`: a file without them only costs the importer a re-read.
  */
-export const EXPORT_FORMAT_VERSION = '1.12.0'
+export const EXPORT_FORMAT_VERSION = '1.13.0'
 
 export interface ImportResult {
   success: boolean

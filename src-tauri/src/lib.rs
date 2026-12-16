@@ -330,6 +330,12 @@ pub(crate) fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/049_style_reviews.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 50,
+            description: "chapter_memories",
+            sql: include_str!("../migrations/050_chapter_memories.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

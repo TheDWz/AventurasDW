@@ -289,6 +289,13 @@
       activity,
       shouldUseAgenticRetrieval: () =>
         aiService.shouldUseAgenticRetrieval(settings.systemServicesSettings.timelineFill),
+      shouldUseRecall: () => settings.systemServicesSettings.timelineFill.mode === 'recall',
+      recallMemories: (options) =>
+        aiService.recallMemories({
+          ...options,
+          storyId: scope.storyId,
+          getChapterEntries: story.getChapterEntries.bind(story),
+        }),
       runAgenticRetrieval: (options) =>
         aiService.runAgenticRetrieval({
           ...options,
@@ -788,7 +795,7 @@
           ui.setLastLorebookRetrieval(
             retrievalResult?.lorebookRetrievalResult ?? null,
             retrievalResult?.worldStateRetrievalResult ?? null,
-            // Whichever memory mode ran: agentic fills `chapterContext`, static the Q&A.
+            // Whichever memory mode ran: agentic and Recall fill `chapterContext`, static the Q&A.
             joinPromptBlocks(
               retrievalResult?.chapterContext ?? null,
               buildTimelineFillBlock(retrievalResult?.timelineFillResult),

@@ -27,7 +27,9 @@
   import { Slider } from '#lib/components/ui/slider/index.ts'
   import * as Collapsible from '#lib/components/ui/collapsible/index.ts'
   import { Separator } from '#lib/components/ui/separator/index.ts'
-  import { advancedPanelView } from './advancedPanelView'
+  import { advancedPanelView, recallStatusText } from './advancedPanelView'
+  import { chapterMemory } from '#lib/stores/chapterMemory.svelte.ts'
+  import { story } from '#lib/stores/story.svelte.ts'
   import ImageOutputFormats from './ImageOutputFormats.svelte'
 
   // Open/closed state for every collapsible section, keyed by id so `sectionHeader` can
@@ -70,6 +72,10 @@
   // no DOM test setup, and the panel is exactly where a control quietly ceasing to matter
   // goes unnoticed.
   const view = $derived(advancedPanelView(system))
+
+  const recallStatus = $derived(
+    recallStatusText(story.currentStory?.id ?? null, chapterMemory.progress, chapterMemory.running),
+  )
 
   interface SectionConfig {
     /** Must be a key of `openSections`; see the note there. */
@@ -528,7 +534,7 @@
               <!-- Mode Selection -->
               <div class="space-y-3">
                 <Label>Retrieval Mode</Label>
-                <div class="grid grid-cols-2 gap-2">
+                <div class="grid gap-2 sm:grid-cols-3">
                   <button
                     class="flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors {view.memoryMode ===
                     'static'
@@ -559,8 +565,29 @@
                       LLM agent explores chapters and entries with tools
                     </span>
                   </button>
+                  <button
+                    class="flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors {view.memoryMode ===
+                    'recall'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border hover:bg-muted/50'}"
+                    onclick={() => {
+                      system.timelineFill.mode = 'recall'
+                      saveSystem()
+                    }}
+                  >
+                    <span class="text-sm font-medium">Recall</span>
+                    <span class="text-muted-foreground text-xs">
+                      Reads each chapter once in the background; no model call during a turn
+                    </span>
+                  </button>
                 </div>
               </div>
+
+              {#if view.memoryMode === 'recall'}
+                <p class="text-muted-foreground text-xs">
+                  {recallStatus}
+                </p>
+              {/if}
 
               {#if view.memoryMode === 'static'}
                 {@render sliderRow({
@@ -577,7 +604,7 @@
                 })}
               {/if}
 
-              {#if view.memoryMode !== 'static'}
+              {#if view.memoryMode === 'agentic'}
                 {@render sliderRow({
                   label: 'Max Iterations',
                   value: system.agenticRetrieval.maxIterations,

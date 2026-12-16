@@ -96,6 +96,12 @@ function recentEntriesHelp(llmOn: boolean, tier2: string): string {
     : `Recent story entries scanned for ${tier2}`
 }
 
+const MEMORY_MODE_LABELS: Record<MemoryMode, string> = {
+  static: 'Static',
+  agentic: 'Agentic',
+  recall: 'Recall',
+}
+
 export function advancedPanelView(settings: AdvancedPanelSettings): AdvancedPanelView {
   const memoryOn = settings.timelineFill.enabled
   const memoryMode = settings.timelineFill.mode
@@ -115,7 +121,7 @@ export function advancedPanelView(settings: AdvancedPanelSettings): AdvancedPane
 
     badges: {
       memory: memoryOn
-        ? { text: memoryMode === 'agentic' ? 'Agentic' : 'Static', muted: false }
+        ? { text: MEMORY_MODE_LABELS[memoryMode], muted: false }
         : { text: 'Off', muted: true },
       entryRetrieval: entryLLMOn
         ? { text: 'LLM on', muted: false }
@@ -149,4 +155,19 @@ export function advancedPanelView(settings: AdvancedPanelSettings): AdvancedPane
       worldStateRecentEntries: recentEntriesHelp(worldStateLLMOn, 'Tier 2 name matching'),
     },
   }
+}
+
+/** The line under the Recall mode button: how far the open story's chapters are indexed. */
+export function recallStatusText(
+  storyId: string | null,
+  progress: { storyId: string; indexedChapters: number; totalChapters: number } | null,
+  running: boolean,
+): string {
+  const about =
+    'Each chapter is read once, in the background, after it is written. Chapters not read yet are searched as plain text.'
+  if (!storyId || progress?.storyId !== storyId || progress.totalChapters === 0) return about
+  const { indexedChapters, totalChapters } = progress
+  if (indexedChapters >= totalChapters)
+    return `All ${totalChapters} chapters of this story are indexed.`
+  return `${indexedChapters} of ${totalChapters} chapters of this story indexed${running ? '; indexing…' : '. The rest are retried after the next turn.'}`
 }

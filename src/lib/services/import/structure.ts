@@ -22,7 +22,7 @@ import type {
 } from '#lib/types/index.ts'
 import type { AventuraExport, ExportedStoryEntry, IdMaps, PackRuntimeVariableExport } from './types'
 import { remapRuntimeVars } from '#lib/services/packs/index.ts'
-import { toStyleReview, validPhrases } from '#lib/services/ai/sdk/schemas/index.ts'
+import { memoryRecords, toStyleReview, validPhrases } from '#lib/services/ai/sdk/schemas/index.ts'
 import type { RuntimeVariable, RuntimeEntityType } from '#lib/services/packs/index.ts'
 import type { PackBindingResolution } from './packBinding'
 import { createMappers } from './idMaps'
@@ -596,6 +596,22 @@ export async function importStructure(
       },
       { mark: false },
     )
+  }
+
+  // After the chapters, which the rows reference. A window whose chapter did not come across is
+  // dropped; Recall reads that chapter again.
+  for (const window of data.chapterMemories ?? []) {
+    const chapterId = oldToNewId.get(window.chapterId)
+    if (!chapterId || !Number.isInteger(window.windowIndex)) continue
+    await database.putChapterMemoryWindow({
+      id: crypto.randomUUID(),
+      storyId: newStoryId,
+      chapterId,
+      windowIndex: window.windowIndex,
+      sourceHash: typeof window.sourceHash === 'string' ? window.sourceHash : '',
+      records: memoryRecords(window.records),
+      createdAt: Number.isFinite(window.createdAt) ? window.createdAt : Date.now(),
+    })
   }
 }
 

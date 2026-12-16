@@ -10,6 +10,7 @@
   import ChapterBanner from './ChapterBanner.svelte'
   import ChapterCreationCard from './ChapterCreationCard.svelte'
   import { chapterCards } from '#lib/stores/chapterCards.svelte.ts'
+  import { chapterMemory } from '#lib/stores/chapterMemory.svelte.ts'
   import type { ChapterCard } from '#lib/services/chapterCreation/index.ts'
   import TimeAnchorModal from '#lib/components/world/TimeAnchorModal.svelte'
   import EntryTimeModal from '#lib/components/world/EntryTimeModal.svelte'
@@ -85,6 +86,24 @@
     return () => {
       if (scrollRAF !== null) cancelAnimationFrame(scrollRAF)
     }
+  })
+
+  // Recall's indexing runs between turns only: a turn aborts it, so the extraction call never
+  // competes with the narrator for the provider, and the next quiet moment re-plans it.
+  $effect(() => {
+    const storyId = story.currentStory?.id
+    const timelineFill = settings.systemServicesSettings.timelineFill
+    const chapters = story.currentBranchChapters
+    const wanted =
+      !!storyId &&
+      timelineFill.enabled &&
+      timelineFill.mode === 'recall' &&
+      story.memoryConfig.enableRetrieval &&
+      !ui.isGenerating &&
+      chapters.length > 0
+    if (!wanted) return
+    untrack(() => chapterMemory.start(storyId, chapters, story.getChapterEntries.bind(story)))
+    return () => chapterMemory.stop()
   })
 
   // Anchor the window to the end (latest entries) or start (oldest entries)

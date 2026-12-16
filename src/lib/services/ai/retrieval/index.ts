@@ -5,6 +5,7 @@
  * - EntryRetrieval: Tiered lorebook entry retrieval (always-inject, name-matching, LLM-selection)
  * - AgenticRetrieval: Tool-based intelligent chapter/entry search
  * - TimelineFill: Fill gaps in story timeline with generated content
+ * - Recall: Memory records extracted once per chapter, matched to the scene without a model call
  */
 
 // Entry Retrieval
@@ -44,6 +45,14 @@ export {
   type RetrievalContext as AgenticRetrievalContext,
   type RetrievalResult as AgenticRetrievalResult,
 } from './AgenticRetrievalService'
+
+// Recall: memory records extracted from chapters at write time, picked locally each turn.
+export {
+  indexChapterMemories,
+  type MemoryIndexProgress,
+  type MemoryIndexerDeps,
+} from './memoryIndexer'
+export { recallMemories, type RecallResult } from './memoryRecall'
 
 // Timeline Fill
 // `TimelineFillSettings` and its defaults live in ai/index.ts, which is what the settings

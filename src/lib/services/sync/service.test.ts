@@ -30,6 +30,7 @@ const db = {
   getChapters: vi.fn(),
   getTimeAnchors: vi.fn(),
   getStyleReviews: vi.fn(),
+  getChapterMemories: vi.fn(),
   getWorldStateRecordsForStory: vi.fn(),
   getWorldStateMarksForStory: vi.fn(),
   getStoryPackId: vi.fn(),
@@ -64,6 +65,7 @@ function baseline() {
   db.getChapters.mockResolvedValue([])
   db.getTimeAnchors.mockResolvedValue([])
   db.getStyleReviews.mockResolvedValue([])
+  db.getChapterMemories.mockResolvedValue([])
   db.getWorldStateRecordsForStory.mockResolvedValue([])
   db.getWorldStateMarksForStory.mockResolvedValue([])
   db.getStoryPackId.mockResolvedValue(null)
@@ -257,6 +259,19 @@ describe('exportStoryToJson — style reviews', () => {
 
   it('omits the section for a story with none', async () => {
     expect((await payload()).styleReviews).toBeUndefined()
+  })
+})
+
+describe('exportStoryToJson — chapter memories', () => {
+  it('carries what Recall extracted, so the receiving device need not read it again', async () => {
+    const window = { id: 'w1', storyId: 's1', chapterId: 'c1', windowIndex: 0, records: [] }
+    db.getChapterMemories.mockResolvedValue([window])
+
+    expect((await payload()).chapterMemories).toEqual([window])
+  })
+
+  it('omits the section for a story with none', async () => {
+    expect((await payload()).chapterMemories).toBeUndefined()
   })
 })
 

@@ -1218,6 +1218,7 @@ export const DEFAULT_SERVICE_PRESET_ASSIGNMENTS = {
   memory: 'memory',
   chapterQuery: 'memory',
   timelineFill: 'memory',
+  memoryExtraction: 'memory',
   suggestions: 'suggestions',
   actionChoices: 'suggestions',
   styleReviewer: 'suggestions',

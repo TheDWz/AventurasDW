@@ -21,6 +21,7 @@
 
 import { createLogger } from '#lib/log.ts'
 import { database } from '#lib/services/database.ts'
+import { recallMemories, RECALL_RECENT_ENTRIES, type RecallResult } from './retrieval/memoryRecall'
 import {
   emitImageAnalysisStarted,
   emitImageAnalysisComplete,
@@ -39,6 +40,7 @@ import type {
 } from '#lib/services/generation/index.ts'
 import type {
   Chapter,
+  ChapterMemoryRecord,
   Character,
   EmbeddedImage,
   Entry,
@@ -97,6 +99,7 @@ import type {
 } from './generation'
 import { EntryRetrievalService, getEntryRetrievalConfigFromSettings } from './retrieval'
 export { clearTier3SelectionCache } from './retrieval'
+export { indexChapterMemories, type MemoryIndexProgress } from './retrieval'
 export { TranslationService } from './utils'
 export {
   planCharacterResponse,
@@ -135,7 +138,7 @@ export interface TimelineFillSettings {
   presetId?: string
   profileId: string | null // API profile to use (null = use default profile)
   enabled: boolean
-  mode: 'static' | 'agentic' // 'static' is default, 'agentic' for tool-calling retrieval
+  mode: 'static' | 'agentic' | 'recall'
   model: string
   temperature: number
   maxQueries: number
@@ -839,6 +842,53 @@ class AIService {
       maxChapterTokens,
       activityParentId,
     )
+  }
+
+  /** Recall's turn-time pick from the records already extracted. Makes no model call. */
+  async recallMemories(options: {
+    storyId: string
+    userInput: string
+    recentEntries: StoryEntry[]
+    chapters: Chapter[]
+    worldState: Pick<WorldStateContext, 'characters' | 'locations' | 'items'> & {
+      lorebookEntries: Entry[]
+    }
+    sceneNames: string[]
+    getChapterEntries: (chapter: Chapter) => StoryEntry[]
+  }): Promise<RecallResult> {
+    const { worldState } = options
+    const windows = await database.getChapterMemories(options.storyId)
+    return recallMemories({
+      chapters: options.chapters,
+      windows,
+      userInput: options.userInput,
+      recentText: options.recentEntries
+        .slice(-RECALL_RECENT_ENTRIES)
+        .map((e) => e.content)
+        .join('\n\n'),
+      sceneNames: options.sceneNames,
+      // Only lorebook entries carry aliases; live entities contribute their names.
+      entities: [
+        ...worldState.lorebookEntries,
+        ...[...worldState.characters, ...worldState.locations, ...worldState.items].map((e) => ({
+          name: e.name,
+          aliases: [],
+        })),
+      ],
+      getChapterEntries: options.getChapterEntries,
+    })
+  }
+
+  /** Recall's write-time read of one window of a chapter. */
+  async extractChapterMemories(
+    storyId: string,
+    chapter: Chapter,
+    entries: StoryEntry[],
+    signal?: AbortSignal,
+  ): Promise<ChapterMemoryRecord[]> {
+    return serviceFactory
+      .createChapterMemoryExtractionService()
+      .extract(storyId, chapter, entries, signal)
   }
 
   /**

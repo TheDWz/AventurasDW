@@ -42,6 +42,7 @@ const TEMPLATE_GROUP_MAP: Record<string, GroupName> = {
   // Memory
   'chapter-analysis': 'Memory',
   'chapter-summarization': 'Memory',
+  'chapter-memory-extraction': 'Memory',
   'retrieval-decision': 'Memory',
   'lore-management': 'Memory',
   'interactive-lorebook': 'Memory',

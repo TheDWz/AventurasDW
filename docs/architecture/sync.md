@@ -59,10 +59,10 @@ Root tables use `AFTER UPDATE OF <columns>`, which is where "what counts as an e
 Favourites, branch switches, retry and generation state, and a story's pack do not count: they
 describe how the item is used on that device. Tables holding a story's content count on every
 insert, update and delete, except `world_state_changes` (always written beside something counted),
-`world_state_snapshots` (not exported), `background_images`, `kept_separate` and `style_reviews`
-(written by the app after a counted narration). A pack's `pack_runtime_variables` do not count
-either: its export does not carry them, so a transfer could not deliver the edit the status would
-promise.
+`world_state_snapshots` (not exported), `background_images`, `kept_separate`, `style_reviews`
+(written by the app after a counted narration) and `chapter_memories` (derived from counted
+entries). A pack's `pack_runtime_variables` do not count either: its export does not carry them, so
+a transfer could not deliver the edit the status would promise.
 
 The same child-table triggers set `stories.updated_at`, for every story, and
 `preset_packs.updated_at`. Setting either is not an edit: neither column is in a root trigger's

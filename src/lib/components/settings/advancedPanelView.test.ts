@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import type { ImageOutputPreference } from '#lib/utils/imageOutput.ts'
-import { advancedPanelView, type AdvancedPanelSettings } from './advancedPanelView'
+import {
+  advancedPanelView,
+  recallStatusText,
+  type AdvancedPanelSettings,
+} from './advancedPanelView'
 
 // Every control on. The view reads stored values as they are; it holds no defaults of its
 // own, so each case states what it depends on and takes the rest from here.
@@ -150,5 +154,34 @@ describe('advancedPanelView — header badges', () => {
       text: 'Provider default',
       muted: true,
     })
+  })
+})
+
+describe('advancedPanelView — Recall', () => {
+  it('labels the memory badge Recall', () => {
+    expect(view({ timelineFill: { enabled: true, mode: 'recall' } }).badges.memory).toEqual({
+      text: 'Recall',
+      muted: false,
+    })
+  })
+
+  it('offers the grep switch only in agentic mode', () => {
+    const v = view({
+      timelineFill: { enabled: true, mode: 'recall' },
+      agenticRetrieval: { grepEnabled: true },
+    })
+    expect(v.grepOn).toBe(false)
+  })
+
+  it("reports the open story's progress, and nothing for another story's", () => {
+    const progress = { storyId: 's1', indexedChapters: 3, totalChapters: 5 }
+
+    expect(recallStatusText('s1', progress, true)).toBe(
+      '3 of 5 chapters of this story indexed; indexing…',
+    )
+    expect(recallStatusText('s1', { ...progress, indexedChapters: 5 }, false)).toBe(
+      'All 5 chapters of this story are indexed.',
+    )
+    expect(recallStatusText('s2', progress, true)).toMatch(/^Each chapter is read once/)
   })
 })

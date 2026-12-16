@@ -25,6 +25,7 @@ import type {
   EmbeddedImageMeta,
   TimeAnchor,
   StyleReview,
+  ChapterMemoryWindow,
   WorldStateMark,
   WorldStateRecord,
 } from '#lib/types/index.ts'
@@ -51,6 +52,7 @@ class ExportService {
     worldStateRecords: WorldStateRecord[] = [],
     worldStateMarks: WorldStateMark[] = [],
     styleReviews: StyleReview[] = [],
+    chapterMemories: ChapterMemoryWindow[] = [],
   ): Promise<boolean> {
     // embeddedImages is metadata only (no base64). The native exporter fills in each image's
     // imageData from SQLite, so the heavy bytes never sit in the JS heap (their only home would
@@ -78,6 +80,7 @@ class ExportService {
       ...(timeAnchors.length > 0 ? { timeAnchors } : {}),
       ...(worldStateRecords.length > 0 ? { worldStateRecords } : {}),
       ...(styleReviews.length > 0 ? { styleReviews } : {}),
+      ...(chapterMemories.length > 0 ? { chapterMemories } : {}),
       // Always written, empty included: import reads an absent field as a file from before marks.
       worldStateMarks,
     }
