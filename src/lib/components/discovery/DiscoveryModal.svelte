@@ -1,6 +1,8 @@
 <script lang="ts">
   import { X, Search, Loader2, Filter, Check, EyeOff, Eye, Blend, Globe } from '@lucide/svelte'
   import {
+    appendUniqueCards,
+    cardKey,
     discoveryService,
     type DiscoveryCard,
     type SearchResult,
@@ -163,7 +165,7 @@
         result = await discoveryService.search(activeProviderId, searchOptions, mode)
       }
 
-      results = result.cards
+      results = appendUniqueCards([], result.cards)
       hasMore = result.hasMore
       currentPage = result.nextPage || 1
     } catch (error) {
@@ -196,7 +198,7 @@
         currentPage = result.nextPage || currentPage + 1
       }
 
-      results = [...results, ...result.cards]
+      results = appendUniqueCards(results, result.cards)
       hasMore = result.hasMore
     } catch (error) {
       console.error('[Discovery] Load more error:', error)
@@ -291,21 +293,21 @@
             <div
               class="scrollbar-hide flex w-full items-center justify-between gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-1 sm:justify-normal sm:overflow-visible sm:pb-0"
             >
-              <div class="min-w-[140px] flex-shrink-0 sm:w-[180px]">
+              <div class="min-w-[140px] shrink-0 sm:w-[180px]">
                 <Select.Root type="single" bind:value={activeProviderId}>
                   <Select.Trigger class="h-9 w-full">
                     {#if activeProviderId === 'all'}
                       <div class="text-muted-foreground flex min-w-0 items-center gap-2">
-                        <Globe class="h-4 w-4 shrink-0" />
+                        <Globe class="size-4 shrink-0" />
                         <span class="text-foreground truncate">All Sources</span>
                       </div>
                     {:else}
                       {@const p = providers.find((p) => p.id === activeProviderId)}
                       <div class="flex min-w-0 items-center gap-2">
                         {#if p?.icon}
-                          <img src={p.icon} alt="" class="h-4 w-4 shrink-0 rounded" />
+                          <img src={p.icon} alt="" class="size-4 shrink-0 rounded" />
                         {:else}
-                          <Globe class="h-4 w-4 shrink-0" />
+                          <Globe class="size-4 shrink-0" />
                         {/if}
                         <span class="truncate">{p?.name || 'Unknown'}</span>
                       </div>
@@ -313,15 +315,15 @@
                   </Select.Trigger>
                   <Select.Content>
                     <Select.Item value="all">
-                      <Globe class="mr-2 h-4 w-4" />
+                      <Globe class="mr-2 size-4" />
                       All Sources
                     </Select.Item>
                     {#each providers as provider (provider.id)}
                       <Select.Item value={provider.id}>
                         {#if provider.icon}
-                          <img src={provider.icon} alt="" class="mr-2 h-4 w-4 rounded" />
+                          <img src={provider.icon} alt="" class="mr-2 size-4 rounded" />
                         {:else}
-                          <Globe class="mr-2 h-4 w-4" />
+                          <Globe class="mr-2 size-4" />
                         {/if}
                         {provider.name}
                       </Select.Item>
@@ -330,7 +332,7 @@
                 </Select.Root>
               </div>
 
-              <div class="flex-shrink-0">
+              <div class="shrink-0">
                 <Popover.Root bind:open={showTagDropdown}>
                   <Popover.Trigger>
                     {#snippet child({ props })}
@@ -343,7 +345,7 @@
                           selectedTags.length > 0 && 'border-primary text-primary bg-primary/5',
                         )}
                       >
-                        <Filter class="h-4 w-4" />
+                        <Filter class="size-4" />
                         {#if selectedTags.length > 0}
                           <span class="ml-1.5 text-xs font-medium tabular-nums">
                             {selectedTags.length}
@@ -393,10 +395,12 @@
                                 }}
                               >
                                 <div
-                                  class="mr-2 flex h-4 w-4 items-center justify-center opacity-0"
-                                  class:opacity-100={selectedTags.includes(tag)}
+                                  class={cn(
+                                    'mr-2 flex size-4 items-center justify-center opacity-0',
+                                    selectedTags.includes(tag) && 'opacity-100',
+                                  )}
                                 >
-                                  <Check class="h-4 w-4" />
+                                  <Check class="size-4" />
                                 </div>
                                 {tag}
                               </Command.Item>
@@ -409,10 +413,12 @@
                             {#each popularTags as tag, i (i)}
                               <Command.Item value={tag} onSelect={() => toggleTag(tag)}>
                                 <div
-                                  class="mr-2 flex h-4 w-4 items-center justify-center opacity-0"
-                                  class:opacity-100={selectedTags.includes(tag)}
+                                  class={cn(
+                                    'mr-2 flex size-4 items-center justify-center opacity-0',
+                                    selectedTags.includes(tag) && 'opacity-100',
+                                  )}
                                 >
-                                  <Check class="h-4 w-4" />
+                                  <Check class="size-4" />
                                 </div>
                                 {tag}
                               </Command.Item>
@@ -440,7 +446,7 @@
                     class="data-[state=on]:bg-background data-[state=on]:text-foreground text-muted-foreground hover:text-foreground flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-all hover:bg-transparent data-[state=on]:shadow-sm"
                     title="Hide NSFW"
                   >
-                    <EyeOff class="h-3.5 w-3.5" />
+                    <EyeOff class="size-3.5" />
                     <span class="hidden lg:inline">Hide</span>
                   </ToggleGroup.Item>
                   <ToggleGroup.Item
@@ -448,7 +454,7 @@
                     class="data-[state=on]:bg-background data-[state=on]:text-foreground text-muted-foreground hover:text-foreground flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-all hover:bg-transparent data-[state=on]:shadow-sm"
                     title="Blur NSFW"
                   >
-                    <Blend class="h-3.5 w-3.5" />
+                    <Blend class="size-3.5" />
                     <span class="hidden lg:inline">Blur</span>
                   </ToggleGroup.Item>
                   <ToggleGroup.Item
@@ -456,7 +462,7 @@
                     class="text-muted-foreground flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-all hover:bg-transparent hover:text-red-500 data-[state=on]:bg-red-500/10 data-[state=on]:text-red-600 data-[state=on]:shadow-sm"
                     title="Show NSFW"
                   >
-                    <Eye class="h-3.5 w-3.5" />
+                    <Eye class="size-3.5" />
                     <span class="hidden lg:inline">Show</span>
                   </ToggleGroup.Item>
                 </ToggleGroup.Root>
@@ -475,12 +481,12 @@
                 disabled={isLoading}
                 size="icon"
                 variant="outline"
-                class="bg-muted/50 hover:bg-muted h-9 w-9 shrink-0 rounded-l-none border-l"
+                class="bg-muted/50 hover:bg-muted size-9 shrink-0 rounded-l-none border-l"
               >
                 {#if isLoading}
-                  <Loader2 class="h-4 w-4 animate-spin" />
+                  <Loader2 class="size-4 animate-spin" />
                 {:else}
-                  <Search class="h-4 w-4" />
+                  <Search class="size-4" />
                 {/if}
               </Button>
             </div>
@@ -499,12 +505,12 @@
                 disabled={isLoading}
                 size="icon"
                 variant="outline"
-                class="bg-muted/50 hover:bg-muted h-9 w-9 shrink-0 rounded-l-none border-l"
+                class="bg-muted/50 hover:bg-muted size-9 shrink-0 rounded-l-none border-l"
               >
                 {#if isLoading}
-                  <Loader2 class="h-4 w-4 animate-spin" />
+                  <Loader2 class="size-4 animate-spin" />
                 {:else}
-                  <Search class="h-4 w-4" />
+                  <Search class="size-4" />
                 {/if}
               </Button>
             </div>
@@ -518,10 +524,10 @@
                   <Button
                     variant="ghost"
                     size="icon"
-                    class="hover:text-destructive h-4 w-4 p-0 hover:bg-transparent"
+                    class="hover:text-destructive size-4 p-0 hover:bg-transparent"
                     onclick={() => removeTag(tag)}
                   >
-                    <X class="h-3 w-3" />
+                    <X class="size-3" />
                   </Button>
                 </Badge>
               {/each}
@@ -549,7 +555,7 @@
 
         {#if results.length === 0 && !isLoading}
           <div class="text-muted-foreground flex h-full flex-col items-center justify-center p-8">
-            <Search class="mb-4 h-12 w-12 opacity-20" />
+            <Search class="mb-4 size-12 opacity-20" />
             <p class="text-lg font-medium">No results found</p>
             <p class="text-sm opacity-70">Try adjusting your search terms or filters.</p>
           </div>
@@ -557,7 +563,7 @@
           <div
             class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
           >
-            {#each results as card (card.id)}
+            {#each results as card (cardKey(card))}
               <DiscoveryCardComponent
                 {card}
                 onImport={handleImport}
@@ -577,7 +583,7 @@
                 class="min-w-[150px]"
               >
                 {#if isLoading}
-                  <Loader2 class="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 class="mr-2 size-4 animate-spin" />
                 {/if}
                 Load More
               </Button>
