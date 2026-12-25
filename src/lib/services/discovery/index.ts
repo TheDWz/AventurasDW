@@ -11,6 +11,7 @@ import { QuillGenProvider } from './providers/quillgen'
 
 export type { DiscoveryProvider, DiscoveryCard, SearchOptions, SearchResult }
 export { METADATA_ONLY_CHARACTER_MIME } from './types'
+export { appendUniqueCards, cardKey } from './cards'
 
 // Track pagination state per provider for "Search All" mode
 interface ProviderPaginationState {
